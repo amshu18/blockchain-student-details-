@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EduChain | Secure Student Record Ledger</title>
+    <!-- Ethers v6 for Blockchain & Crypto-JS for Encryption -->
+    <script src="https://cdn.jsdelivr.net/npm/ethers@6.7.0/dist/ethers.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    
+    <style>
+        :root { --cobalt: #2563eb; --slate: #1e293b; --emerald: #10b981; --amber: #f59e0b; --bg: #0f172a; --border: #334155; --red: #ef4444; --purple: #8b5cf6; }
+        body { font-family: 'Inter', 'Segoe UI', sans-serif; background: var(--bg); color: #f8fafc; margin: 0; padding: 20px; min-height: 100vh; }
+        .container { max-width: 1200px; margin: auto; }
+        
+        .header-nav { display: flex; justify-content: space-between; align-items: center; background: var(--slate); padding: 15px 30px; border-radius: 16px; margin-bottom: 30px; border: 1px solid var(--border); box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
+        .brand { display: flex; align-items: center; gap: 12px; }
+        .brand-logo { background: var(--cobalt); width: 35px; height: 35px; border-radius: 8px; display: grid; place-items: center; font-weight: bold; }
+        
+        .config-panel { background: #1e293b80; padding: 15px 25px; border-radius: 12px; margin-bottom: 25px; border: 1px dashed var(--border); display: flex; align-items: center; gap: 15px; flex-wrap: wrap; }
+        .config-input { flex-grow: 1; background: #0f172a; border: 1px solid var(--border); color: var(--emerald); padding: 8px 12px; border-radius: 6px; font-family: monospace; font-size: 0.85rem; }
+
+        .dashboard-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-bottom: 30px; }
+        
+        .panel { background: var(--slate); padding: 30px; border-radius: 20px; border: 1px solid var(--border); position: relative; transition: all 0.3s ease; }
+        .panel h2 { margin-top: 0; font-size: 1.3rem; color: #fff; margin-bottom: 20px; display: flex; align-items: center; gap: 10px; }
+        .panel h2::before { content: ''; width: 4px; height: 24px; background: var(--cobalt); border-radius: 2px; }
+        
+        .admin-panel { grid-column: span 2; border-color: var(--purple); }
+        .admin-panel h2::before { background: var(--purple); }
+
+        .form-group { margin-bottom: 15px; }
+        label { display: block; font-size: 0.7rem; color: #94a3b8; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; }
+        input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--border); background: #0f172a; color: white; box-sizing: border-box; font-size: 0.95rem; }
+        input:focus { outline: none; border-color: var(--cobalt); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2); }
+        
+        .btn { width: 100%; padding: 14px; border-radius: 10px; border: none; font-weight: 700; cursor: pointer; transition: 0.3s; font-size: 0.95rem; }
+        .btn-primary { background: var(--cobalt); color: white; }
+        .btn-success { background: var(--emerald); color: white; }
+        .btn-admin { background: var(--purple); color: white; }
+        .btn-small { width: auto; padding: 6px 15px; font-size: 0.8rem; }
+        .btn:hover { transform: translateY(-2px); opacity: 0.9; }
+        
+        .status-area { margin-top: 15px; padding: 10px; border-radius: 8px; font-size: 0.8rem; text-align: center; border: 1px solid transparent; }
+        .status-idle { background: rgba(148, 163, 184, 0.1); color: #94a3b8; }
+        .status-loading { background: rgba(37, 99, 235, 0.1); color: var(--cobalt); border-color: var(--cobalt); }
+        .status-error { background: rgba(239, 68, 68, 0.1); color: var(--red); border-color: var(--red); }
+        .status-success { background: rgba(16, 185, 129, 0.1); color: var(--emerald); border-color: var(--emerald); }
+        
+        #recordsContainer { margin-top: 20px; max-height: 400px; overflow-y: auto; }
+        .record-card { margin-bottom: 15px; background: #0f172a; border-radius: 12px; padding: 15px; border: 1px solid var(--border); animation: slideIn 0.3s ease-out; }
+        @keyframes slideIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
+        
+        .record-field { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #1e293b; font-size: 0.85rem; }
+        .record-field:last-child { border-bottom: none; }
+        .field-label { color: #64748b; }
+        .field-value { font-weight: 600; color: #fff; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.85rem; }
+        th { text-align: left; color: #94a3b8; padding: 12px; border-bottom: 1px solid var(--border); }
+        td { padding: 12px; border-bottom: 1px solid #1e293b; vertical-align: top; }
+        .addr-link { color: var(--emerald); cursor: pointer; font-family: monospace; }
+        
+        #main-content { opacity: 0.4; pointer-events: none; }
+
+        .highlight-portal { border-color: var(--emerald) !important; box-shadow: 0 0 20px rgba(16, 185, 129, 0.3); }
+        .key-required { border-color: var(--amber) !important; animation: shake 0.5s; }
+        
+        .admin-data-view { background: #0f172a; border-radius: 8px; padding: 10px; margin-top: 10px; border-left: 3px solid var(--emerald); font-size: 0.8rem; }
+        .admin-data-item { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px dashed #334155; }
+        .admin-data-item:last-child { border-bottom: none; }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header-nav">
+        <div class="brand">
+            <div class="brand-logo">E</div>
+            <div>
+                <h1 style="margin:0; font-size: 1.2rem;">EduChain Pro</h1>
+                <p style="margin:0; font-size: 0.7rem; color: #64748b;">Enterprise Multi-Entry Ledger</p>
+            </div>
+        </div>
+        <button id="connectBtn" class="btn" style="width: auto; padding: 10px 20px;" onclick="connect()">Connect Wallet</button>
+    </div>
+
+    <div class="config-panel">
+        <label style="margin:0; font-size: 0.65rem;">Active Contract:</label>
+        <input type="text" id="contractAddrInput" class="config-input" value="0xA204FCf1880c1B51Cf7ca8a511B107e32327c22D">
+        <button class="btn btn-small" style="background:var(--slate); border:1px solid var(--border);" onclick="updateContract()">Refresh</button>
+    </div>
+
+    <div id="main-content">
+        <div class="dashboard-grid">
+            <div class="panel">
+                <h2>Student Portal</h2>
+                <div class="form-group">
+                    <label>Student Name</label>
+                    <input type="text" id="inName" placeholder="Full legal name">
+                </div>
+                <div class="form-group">
+                    <label>Roll Number</label>
+                    <input type="text" id="inRoll" placeholder="e.g. 2024/CSE/001">
+                </div>
+                <div class="form-group">
+                    <label>Result / Grade</label>
+                    <input type="text" id="inGrade" placeholder="e.g. 9.50 CGPA">
+                </div>
+                <div class="form-group">
+                    <label>Encryption Passphrase</label>
+                    <input type="password" id="entryKey" placeholder="Keep this safe!">
+                </div>
+                <button class="btn btn-primary" onclick="encryptAndSave()">Append Record</button>
+                <div id="saveStatus" class="status-area status-idle">Ready for entry</div>
+            </div>
+
+            <div class="panel" id="verificationPortal">
+                <h2>Verification Portal</h2>
+                <div class="form-group">
+                    <label>Wallet Address</label>
+                    <input type="text" id="searchAddr" placeholder="0x...">
+                </div>
+                <div class="form-group">
+                    <label>Secret Key (Required to View)</label>
+                    <input type="password" id="decryptKey" placeholder="Enter key to decrypt data">
+                </div>
+                <button class="btn btn-success" onclick="fetchAndDecrypt()">Decrypt History</button>
+                <div id="readStatus" class="status-area status-idle">Enter details to fetch</div>
+                <div id="recordsContainer"></div>
+            </div>
+        </div>
+
+        <div class="panel admin-panel">
+            <h2>Admin Master View</h2>
+            <p style="font-size: 0.75rem; color: #94a3b8; margin-bottom: 20px;">
+                Scan the blockchain to list student addresses. Use the **Secret Key** in the portal above to unlock content when viewing.
+            </p>
+            
+            <button class="btn btn-admin" style="width: auto; padding: 12px 25px;" onclick="scanAllRecords()">Scan Blockchain History</button>
+            
+            <div id="adminStatus" class="status-area status-idle" style="margin-top: 15px;">Awaiting scan...</div>
+
+            <div id="adminList">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Student Wallet</th>
+                            <th>Records</th>
+                            <th>Decrypted Data</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adminTableBody">
+                        <tr><td colspan="4" style="text-align: center; padding: 40px;">No data scanned.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const DEFAULT_CONTRACT = "0xf1DD5F134c6585D848D8b22B10ccbB0E8d1165Ec";
+    let contractAddress = DEFAULT_CONTRACT;
+
+    const abi = [
+        "function setRecord(string name, string roll, string grade) public",
+        "function getRecords(address user) public view returns (tuple(string name, string roll, string grade)[])",
+        "function getRecord(address user) public view returns (string, string, string)"
+    ];
+
+    let signer, contract, provider;
+
+    async function connect() {
+        if (!window.ethereum) return alert("Install MetaMask!");
+        provider = new ethers.BrowserProvider(window.ethereum);
+        signer = await provider.getSigner();
+        contract = new ethers.Contract(contractAddress, abi, signer);
+        
+        const addr = await signer.getAddress();
+        document.getElementById("connectBtn").innerText = addr.substring(0,8) + "...";
+        document.getElementById("main-content").style.opacity = "1";
+        document.getElementById("main-content").style.pointerEvents = "all";
+        document.getElementById("searchAddr").value = addr;
+    }
+
+    async function encryptAndSave() {
+        const name = document.getElementById("inName").value;
+        const roll = document.getElementById("inRoll").value;
+        const grade = document.getElementById("inGrade").value;
+        const key = document.getElementById("entryKey").value;
+        const status = document.getElementById("saveStatus");
+
+        if (!name || !roll || !grade || !key) return alert("Missing fields!");
+
+        try {
+            status.className = "status-area status-loading";
+            status.innerText = "Encrypting...";
+            const encN = CryptoJS.AES.encrypt(name, key).toString();
+            const encR = CryptoJS.AES.encrypt(roll, key).toString();
+            const encG = CryptoJS.AES.encrypt(grade, key).toString();
+
+            const tx = await contract.setRecord(encN, encR, encG);
+            status.innerText = "Mining Transaction...";
+            await tx.wait();
+            status.innerText = "✅ Record Appended.";
+            scanAllRecords(); // Refresh list
+        } catch (e) { 
+            status.className = "status-area status-error";
+            status.innerText = "Error: " + e.message; 
+        }
+    }
+
+    async function fetchAndDecrypt() {
+        const addr = document.getElementById("searchAddr").value;
+        const key = document.getElementById("decryptKey").value;
+        const container = document.getElementById("recordsContainer");
+        const status = document.getElementById("readStatus");
+
+        if (!addr) return alert("Enter address!");
+
+        try {
+            status.className = "status-area status-loading";
+            status.innerText = "Fetching...";
+            container.innerHTML = "";
+
+            let list = await getRawRecords(addr);
+            
+            if (!list || list.length === 0) {
+                status.className = "status-area status-idle";
+                status.innerText = "No records found.";
+                return;
+            }
+
+            if (!key) {
+                status.className = "status-area status-error";
+                status.innerText = `Found ${list.length} records. Key required!`;
+                triggerKeyFocus();
+                return;
+            }
+
+            let found = 0;
+            for (let i = list.length - 1; i >= 0; i--) {
+                const dec = decryptRecord(list[i], key);
+                if (dec) {
+                    found++;
+                    const card = document.createElement("div");
+                    card.className = "record-card";
+                    card.innerHTML = `
+                        <div class="record-field"><span class="field-label">Entry</span><span class="field-value">#${i+1}</span></div>
+                        <div class="record-field"><span class="field-label">Student</span><span class="field-value">${dec.name}</span></div>
+                        <div class="record-field"><span class="field-label">Roll No</span><span class="field-value">${dec.roll}</span></div>
+                        <div class="record-field"><span class="field-label">Result</span><span class="field-value" style="color:var(--emerald)">${dec.grade}</span></div>
+                    `;
+                    container.appendChild(card);
+                }
+            }
+
+            if (found > 0) {
+                status.className = "status-area status-success";
+                status.innerText = `✅ Decrypted ${found} record(s).`;
+            } else {
+                status.className = "status-area status-error";
+                status.innerText = "❌ Incorrect Key.";
+            }
+        } catch (e) { 
+            status.className = "status-area status-error";
+            status.innerText = "Error: " + e.message; 
+        }
+    }
+
+    // Helper to get raw data
+    async function getRawRecords(addr) {
+        try {
+            return await contract.getRecords(addr);
+        } catch (e) {
+            const single = await contract.getRecord(addr);
+            return single[0] ? [{name: single[0], roll: single[1], grade: single[2]}] : [];
+        }
+    }
+
+    // Helper to decrypt a single record object
+    function decryptRecord(data, key) {
+        try {
+            const bN = CryptoJS.AES.decrypt(data.name, key);
+            const n = bN.toString(CryptoJS.enc.Utf8);
+            if (!n) return null;
+            const r = CryptoJS.AES.decrypt(data.roll, key).toString(CryptoJS.enc.Utf8);
+            const g = CryptoJS.AES.decrypt(data.grade, key).toString(CryptoJS.enc.Utf8);
+            return { name: n, roll: r, grade: g };
+        } catch(e) { return null; }
+    }
+
+    async function scanAllRecords() {
+        const status = document.getElementById("adminStatus");
+        const tbody = document.getElementById("adminTableBody");
+        status.className = "status-area status-loading";
+        status.innerText = "Scanning Active Sessions...";
+
+        try {
+            const userAddr = await signer.getAddress();
+            const addresses = [userAddr]; // In a real app, this would be an indexed list of users
+            let html = "";
+            
+            for(let addr of addresses) {
+                let records = await getRawRecords(addr);
+                if(records.length > 0) {
+                    html += `
+                    <tr id="row-${addr}">
+                        <td class="addr-link">${addr.substring(0,10)}...${addr.substring(38)}</td>
+                        <td>${records.length}</td>
+                        <td id="data-cell-${addr}"><span style="color:#64748b; font-style:italic;">Encrypted</span></td>
+                        <td><button class="btn btn-small btn-success" onclick="inspectInAdmin('${addr}')">View</button></td>
+                    </tr>`;
+                }
+            }
+            tbody.innerHTML = html || "<tr><td colspan='4'>No records found in current scan scope.</td></tr>";
+            status.className = "status-area status-success";
+            status.innerText = "Scan complete.";
+        } catch (e) {
+            status.className = "status-area status-error";
+            status.innerText = "Scan failed.";
+        }
+    }
+
+    async function inspectInAdmin(addr) {
+        const key = document.getElementById("decryptKey").value;
+        const cell = document.getElementById(`data-cell-${addr}`);
+        
+        // Update Verification Portal Input as well
+        document.getElementById("searchAddr").value = addr;
+
+        if (!key) {
+            triggerKeyFocus();
+            cell.innerHTML = `<span style="color:var(--amber)">🔑 Set Secret Key above to decrypt</span>`;
+            return;
+        }
+
+        cell.innerHTML = `<span style="color:var(--cobalt)">Decrypting...</span>`;
+        
+        try {
+            const list = await getRawRecords(addr);
+            let decryptedHTML = `<div class="admin-data-view">`;
+            let count = 0;
+
+            list.forEach((rec, idx) => {
+                const dec = decryptRecord(rec, key);
+                if (dec) {
+                    count++;
+                    decryptedHTML += `
+                        <div style="margin-bottom:8px; border-bottom:1px solid #334155; padding-bottom:5px;">
+                            <div class="admin-data-item"><span class="field-label">Student:</span> <b>${dec.name}</b></div>
+                            <div class="admin-data-item"><span class="field-label">Roll:</span> <b>${dec.roll}</b></div>
+                            <div class="admin-data-item"><span class="field-label">Grade:</span> <b style="color:var(--emerald)">${dec.grade}</b></div>
+                        </div>`;
+                }
+            });
+
+            if (count > 0) {
+                cell.innerHTML = decryptedHTML + `</div>`;
+                // Also trigger the portal view for a detailed look
+                fetchAndDecrypt();
+            } else {
+                cell.innerHTML = `<span style="color:var(--red)">❌ Invalid Key</span>`;
+            }
+        } catch (e) {
+            cell.innerHTML = `<span style="color:var(--red)">Error</span>`;
+        }
+    }
+
+    function triggerKeyFocus() {
+        const k = document.getElementById("decryptKey");
+        k.focus();
+        k.classList.add("key-required");
+        setTimeout(() => k.classList.remove("key-required"), 1500);
+        window.scrollTo({ top: document.getElementById("verificationPortal").offsetTop - 20, behavior: 'smooth' });
+    }
+
+    function updateContract() {
+        contractAddress = document.getElementById("contractAddrInput").value;
+        if(signer) contract = new ethers.Contract(contractAddress, abi, signer);
+        scanAllRecords();
+    }
+</script>
+
+</body>
+</html>
